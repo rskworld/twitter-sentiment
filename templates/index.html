@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <!-- Hero Section -->
+        <div class="text-center mb-5">
+            <h1 class="display-4 mb-3">Twitter Sentiment Analysis</h1>
+            <p class="lead">Analyze the sentiment of tweets about any topic in real-time</p>
+        </div>
+
+        <!-- Search Form -->
+        <div class="card shadow-sm mb-5">
+            <div class="card-body p-4">
+                <form id="sentimentForm">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control form-control-lg" 
+                               id="searchQuery" placeholder="Enter a topic, hashtag, or @username" required>
+                        <button class="btn btn-primary px-4" type="submit">
+                            <i class="fas fa-search me-2"></i>Analyze
+                        </button>
+                    </div>
+                    <div class="form-text">
+                        Example: #MachineLearning, @twitter, or any trending topic
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loading" class="text-center my-5 d-none">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Analyzing tweets. This may take a moment...</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="d-none">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>Analysis Results</h2>
+                <button id="newSearchBtn" class="btn btn-outline-primary">
+                    <i class="fas fa-redo me-2"></i>New Search
+                </button>
+            </div>
+
+            <!-- Sentiment Distribution -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Sentiment Distribution</h5>
+                </div>
+                <div class="card-body text-center">
+                    <img id="sentimentChart" src="" alt="Sentiment Distribution" class="img-fluid">
+                </div>
+            </div>
+
+            <!-- Word Clouds -->
+            <div class="row mb-4">
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-header bg-danger text-white">
+                            <h6 class="mb-0">Negative Sentiment</h6>
+                        </div>
+                        <div class="card-body p-2">
+                            <img id="wordcloudNegative" src="" alt="Negative Word Cloud" class="img-fluid">
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-header bg-secondary text-white">
+                            <h6 class="mb-0">Neutral Sentiment</h6>
+                        </div>
+                        <div class="card-body p-2">
+                            <img id="wordcloudNeutral" src="" alt="Neutral Word Cloud" class="img-fluid">
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100">
+                        <div class="card-header bg-success text-white">
+                            <h6 class="mb-0">Positive Sentiment</h6>
+                        </div>
+                        <div class="card-body p-2">
+                            <img id="wordcloudPositive" src="" alt="Positive Word Cloud" class="img-fluid">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Download Results -->
+            <div class="text-center mb-5">
+                <a id="downloadBtn" href="#" class="btn btn-primary">
+                    <i class="fas fa-download me-2"></i>Download Full Analysis (CSV)
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('sentimentForm');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results');
+    const newSearchBtn = document.getElementById('newSearchBtn');
+    
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const query = document.getElementById('searchQuery').value.trim();
+        
+        if (query) {
+            analyzeSentiment(query);
+        }
+    });
+    
+    newSearchBtn.addEventListener('click', function() {
+        results.classList.add('d-none');
+        form.reset();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    
+    async function analyzeSentiment(query) {
+        // Show loading, hide results
+        loading.classList.remove('d-none');
+        results.classList.add('d-none');
+        
+        try {
+            const formData = new FormData();
+            formData.append('query', query);
+            
+            const response = await fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            
+            const data = await response.json();
+            
+            if (data.error) {
+                throw new Error(data.error);
+            }
+            
+            // Update UI with results
+            document.getElementById('sentimentChart').src = data.visualizations[0];
+            
+            // Update word clouds if available
+            data.visualizations.forEach(imgPath => {
+                if (imgPath.includes('negative')) {
+                    document.getElementById('wordcloudNegative').src = imgPath;
+                } else if (imgPath.includes('neutral')) {
+                    document.getElementById('wordcloudNeutral').src = imgPath;
+                } else if (imgPath.includes('positive')) {
+                    document.getElementById('wordcloudPositive').src = imgPath;
+                }
+            });
+            
+            // Update download link
+            document.getElementById('downloadBtn').href = data.results_file;
+            
+            // Show results, hide loading
+            loading.classList.add('d-none');
+            results.classList.remove('d-none');
+            
+            // Scroll to results
+            results.scrollIntoView({ behavior: 'smooth' });
+            
+        } catch (error) {
+            console.error('Error:', error);
+            alert('An error occurred while analyzing tweets. Please try again later.');
+            loading.classList.add('d-none');
+        }
+    }
+});
+</script>
+{% endblock %}
